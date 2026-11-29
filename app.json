@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "JoJo AI",
+    "slug": "jojo-ai-mobile",
+    "version": "0.1.0",
+    "orientation": "default",
+    "icon": "./assets/jojo-ai.png",
+    "scheme": "jojoai",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "bundleIdentifier": "com.cashpay.jojoai",
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.cashpay.jojoai",
+      "versionCode": 1,
+      "permissions": [
+        "INTERNET"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/jojo-ai.png",
+        "backgroundColor": "#100c17"
+      },
+      "allowBackup": false
+    }
+  }
+}
