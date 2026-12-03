@@ -1,26 +1,74 @@
-import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,BackHandler,Image,Linking,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
-import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
+import React, {useEffect, useRef, useState} from 'react';
+import {ActivityIndicator, BackHandler, Image, Linking, Pressable, Share, StyleSheet, Text, View} from 'react-native';
+import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {StatusBar} from 'expo-status-bar';
 import {WebView} from 'react-native-webview';
-import {STUDIO_ORIGIN,navigationPolicy} from './src/navigation';
-type Tab='home'|'studio'|'help';
-export default function App(){return <SafeAreaProvider><MobileStudio/></SafeAreaProvider>;}
-function MobileStudio(){
- const [tab,setTab]=useState<Tab>('home'),[opened,setOpened]=useState(false),[url,setUrl]=useState(STUDIO_ORIGIN+'/dashboard'),[host,setHost]=useState('ai.cashpay-all.com'),[loading,setLoading]=useState(false),[progress,setProgress]=useState(0),[error,setError]=useState(''),[canGoBack,setCanGoBack]=useState(false);
- const web=useRef<WebView<{}>>(null);
- useEffect(()=>{if(!loading)return;const timer=setTimeout(()=>{setLoading(false);setError('Le chargement prend trop de temps. Vérifiez votre connexion puis réessayez.');},30000);return()=>clearTimeout(timer);},[loading]);
- const openStudio=()=>{setOpened(true);setTab('studio');};
- const navigate=(target:string)=>{const go=()=>{setError('');setUrl(target);openStudio();};if(opened&&target!==url)Alert.alert('Changer de page ?','Enregistrez vos fichiers dans le studio avant de continuer.',[{text:'Rester',style:'cancel'},{text:'Continuer',onPress:go}]);else go();};
- useEffect(()=>{const listener=BackHandler.addEventListener('hardwareBackPress',()=>{if(tab!=='studio')return false;if(canGoBack){web.current?.goBack();return true;}setTab('home');return true;});return()=>listener.remove();},[tab,canGoBack]);
- const external=(target:string)=>{if(navigationPolicy(target)==='deny')return;Linking.openURL(target).catch(()=>setError('Impossible d’ouvrir ce lien dans le navigateur.'));};
- const retry=()=>{setError('');web.current?.reload();};
- return <SafeAreaView style={styles.safe} edges={['top','bottom']}><StatusBar style="light"/><View style={styles.header}><Image source={require('./assets/jojo-ai.png')} style={styles.brand}/><View style={styles.titleBlock}><Text style={styles.title}>JoJo AI</Text><Text style={styles.caption}>{tab==='studio'?host:'Votre studio de création'}</Text></View>{tab==='studio'&&<Pressable accessibilityRole="button" accessibilityLabel="Actualiser le studio" style={styles.iconButton} onPress={()=>Alert.alert('Actualiser le studio ?','Les modifications non enregistrées peuvent être perdues.',[{text:'Annuler',style:'cancel'},{text:'Actualiser',onPress:retry}])}><Text style={styles.action}>↻</Text></Pressable>}</View>
- <View style={[styles.body,tab!=='home'&&styles.hidden]}><ScrollView contentContainerStyle={styles.content}><Text style={styles.eyebrow}>CONCEVEZ. MODIFIEZ. PARTAGEZ.</Text><Text style={styles.hero}>Vos idées prennent forme, partout.</Text><Text style={styles.description}>Retrouvez vos projets JoJo AI, votre assistant et vos fichiers depuis votre téléphone.</Text><Pressable accessibilityRole="button" style={styles.primary} onPress={openStudio}><Text style={styles.primaryText}>Ouvrir mon studio</Text></Pressable><View style={styles.card}><Text style={styles.cardTitle}>Un seul espace, les mêmes projets</Text><Text style={styles.description}>Chat avec OpenAI, Gemini ou Claude, édition des fichiers, GitHub et aperçus WebView : les fonctions disponibles sur votre plateforme restent dans le studio intégré.</Text></View><View style={styles.card}><Text style={styles.cardTitle}>Votre compte JoJo AI</Text><Text style={styles.description}>Utilisez votre connexion et vos crédits existants. Les clés des fournisseurs restent gérées par le serveur JoJo AI.</Text><Pressable accessibilityRole="button" style={styles.secondary} onPress={()=>navigate(STUDIO_ORIGIN+'/api/auth/developer/start')}><Text style={styles.link}>Se connecter</Text></Pressable></View><Text style={styles.note}>Version mobile progressive : navigation native, studio web intégré. Une connexion Internet est nécessaire.</Text></ScrollView></View>
- <View style={[styles.body,tab!=='studio'&&styles.hidden]}>{opened&&<WebView<{}> ref={web} source={{uri:url}} style={styles.web} originWhitelist={['https://*']} javaScriptEnabled domStorageEnabled sharedCookiesEnabled thirdPartyCookiesEnabled allowsBackForwardNavigationGestures allowsInlineMediaPlayback mediaPlaybackRequiresUserAction mixedContentMode="never" allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false} setSupportMultipleWindows onShouldStartLoadWithRequest={request=>{const policy=navigationPolicy(request.url,request.isTopFrame!==false);if(policy==='external')external(request.url);return policy==='internal';}} onOpenWindow={event=>external(event.nativeEvent.targetUrl)} onNavigationStateChange={state=>{setCanGoBack(state.canGoBack);try{setHost(new URL(state.url).hostname);}catch{}}} onLoadStart={()=>{setLoading(true);setProgress(0);setError('');}} onLoadProgress={event=>setProgress(event.nativeEvent.progress)} onLoadEnd={()=>setLoading(false)} onError={()=>{setLoading(false);setError('Le studio est inaccessible. Vérifiez votre connexion et réessayez.');}} onHttpError={event=>{if(event.nativeEvent.url===url){setLoading(false);setError(`Le serveur a répondu avec l’erreur ${event.nativeEvent.statusCode}.`);}}} onContentProcessDidTerminate={()=>{setLoading(false);setError('Le système a fermé le contenu du studio. Rechargez pour reprendre.');}} onRenderProcessGone={()=>{setLoading(false);setError('Le moteur d’affichage s’est arrêté. Rechargez pour reprendre.');}}/>}
- {loading&&!error&&<View pointerEvents="none" style={styles.loading}><Image source={require('./assets/jojo-ai.png')} style={styles.loadingLogo}/><ActivityIndicator color="#a78bfa"/><Text style={styles.caption}>Chargement du studio…</Text><View style={styles.track}><View style={[styles.fill,{width:`${Math.round(progress*100)}%`}]}/></View></View>}
- {error&&<View style={styles.error}><Text accessibilityRole="alert" style={styles.description}>{error}</Text><Pressable accessibilityRole="button" onPress={retry} style={styles.primary}><Text style={styles.primaryText}>Réessayer</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>external(STUDIO_ORIGIN+'/dashboard')} style={styles.secondary}><Text style={styles.link}>Ouvrir dans le navigateur</Text></Pressable></View>}</View>
- <View style={[styles.body,tab!=='help'&&styles.hidden]}><ScrollView contentContainerStyle={styles.content}><Text style={styles.hero}>Votre studio mobile</Text><View style={styles.card}><Text style={styles.cardTitle}>Chat, fichiers et GitHub</Text><Text style={styles.description}>Ouvrez le studio, choisissez un projet, puis utilisez son menu pour accéder à l’assistant, aux fichiers, à GitHub et à l’aperçu. Enregistrez avant d’actualiser.</Text></View><View style={styles.card}><Text style={styles.cardTitle}>Connexion et confidentialité</Text><Text style={styles.description}>La connexion s’effectue sur le portail CashPay dans le studio. Les cookies sécurisés restent dans la WebView. Les liens externes s’ouvrent dans votre navigateur. Un fournisseur qui interdit la connexion intégrée nécessite un parcours natif dédié, non inclus dans cette version.</Text></View><Text style={styles.note}>Les compilations de vos projets restent exécutées sur les serveurs configurés de JoJo AI. Ce téléphone n’exécute pas un émulateur Android ni un serveur de compilation.</Text></ScrollView></View>
- <View style={styles.tabs}>{([['home','Accueil'],['studio','Studio'],['help','Aide']] as const).map(([id,label])=><Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:tab===id}} style={[styles.tab,tab===id&&styles.selectedTab]} onPress={()=>id==='studio'?openStudio():setTab(id)}><Text style={[styles.tabText,tab===id&&styles.selectedText]}>{label}</Text></Pressable>)}</View></SafeAreaView>;
+import {STUDIO_ORIGIN, navigationPolicy} from './src/navigation';
+
+export default function App() { return <SafeAreaProvider><MobileStudio /></SafeAreaProvider>; }
+function MobileStudio() {
+ const web = useRef<WebView<{}>>(null);
+ const currentUrl = useRef(STUDIO_ORIGIN);
+ const [initialLoad, setInitialLoad] = useState(true);
+ const [loading, setLoading] = useState(true);
+ const [progress, setProgress] = useState(0);
+ const [error, setError] = useState('');
+ const [shareError, setShareError] = useState('');
+ const [canGoBack, setCanGoBack] = useState(false);
+ useEffect(() => {
+  if (!loading) return;
+  const timer = setTimeout(() => {setLoading(false); setError('Le chargement prend trop de temps. Vérifiez votre connexion puis réessayez.');}, 30000);
+  return () => clearTimeout(timer);
+ }, [loading]);
+ useEffect(() => {
+  const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+   if (!canGoBack) return false;
+   web.current?.goBack(); return true;
+  });
+  return () => listener.remove();
+ }, [canGoBack]);
+ const external = (target: string) => {
+  if (navigationPolicy(target) === 'deny') return;
+  Linking.openURL(target).catch(() => setShareError('Impossible d’ouvrir ce lien.'));
+ };
+ const retry = () => {setError(''); web.current?.reload();};
+ // Share the public homepage, never a private project URL or an OAuth token.
+ const share = async (service: 'whatsapp' | 'telegram' | 'system') => {
+  setShareError('');
+  try {
+   if (service === 'system') await Share.share({message: 'Découvrez JoJo AI : ' + STUDIO_ORIGIN});
+   else await Linking.openURL(service === 'whatsapp'
+    ? 'https://wa.me/?text=' + encodeURIComponent('Découvrez JoJo AI : ' + STUDIO_ORIGIN)
+    : 'https://t.me/share/url?url=' + encodeURIComponent(STUDIO_ORIGIN) + '&text=' + encodeURIComponent('Découvrez JoJo AI'));
+  } catch { setShareError('Le partage est indisponible. Réessayez avec le bouton Partager.'); }
+ };
+ return <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+  <StatusBar style="light" />
+  <View style={styles.body}>
+   <WebView<{}> ref={web} source={{uri:STUDIO_ORIGIN}} style={styles.web} originWhitelist={['https://*']} javaScriptEnabled domStorageEnabled sharedCookiesEnabled thirdPartyCookiesEnabled allowsBackForwardNavigationGestures allowsInlineMediaPlayback mediaPlaybackRequiresUserAction mixedContentMode="never" allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false} setSupportMultipleWindows onShouldStartLoadWithRequest={request=>{const policy=navigationPolicy(request.url,request.isTopFrame!==false);if(policy==='external')external(request.url);return policy==='internal';}} onOpenWindow={event=>external(event.nativeEvent.targetUrl)} onNavigationStateChange={state=>{setCanGoBack(state.canGoBack);currentUrl.current=state.url;}} onLoadStart={()=>{setLoading(true);setProgress(0);setError('');}} onLoadProgress={event=>setProgress(event.nativeEvent.progress)} onLoadEnd={()=>{setLoading(false);setInitialLoad(false);}} onError={()=>{setLoading(false);setError('Le studio est inaccessible. Vérifiez votre connexion et réessayez.');}} onHttpError={event=>{if(event.nativeEvent.url===currentUrl.current){setLoading(false);setError(`Le serveur a répondu avec l’erreur ${event.nativeEvent.statusCode}.`);}}} onContentProcessDidTerminate={()=>{setLoading(false);setError('Le système a fermé le contenu du studio. Rechargez pour reprendre.');}} onRenderProcessGone={()=>{setLoading(false);setError('Le moteur d’affichage s’est arrêté. Rechargez pour reprendre.');}}/>
+   {loading && !error && (initialLoad
+    ? <View style={styles.startup} pointerEvents="none"><Image source={require('./assets/jojo-ai.png')} style={styles.logo} /><ActivityIndicator color="#a78bfa" /><Text style={styles.caption}>Ouverture de JoJo AI…</Text></View>
+    : <View style={styles.track} pointerEvents="none"><View style={[styles.fill, {width: `${Math.round(progress * 100)}%`}]} /></View>)}
+   {!!error && <View style={styles.error}><Text accessibilityRole="alert" style={styles.message}>{error}</Text><Pressable accessibilityRole="button" onPress={retry} style={styles.button}><Text style={styles.label}>Réessayer</Text></Pressable><Pressable accessibilityRole="button" onPress={() => external(STUDIO_ORIGIN)} style={styles.button}><Text style={styles.label}>Ouvrir dans le navigateur</Text></Pressable></View>}
+  </View>
+  {!!shareError && <Text accessibilityRole="alert" style={styles.notice}>{shareError}</Text>}
+  <View style={styles.shortcuts}>
+   {([['whatsapp', 'WhatsApp'], ['telegram', 'Telegram'], ['system', 'Partager']] as const).map(([id, label]) => <Pressable key={id} accessibilityRole="button" accessibilityLabel={'Partager JoJo AI — ' + label} style={styles.shortcut} onPress={() => void share(id)}><Text style={styles.label}>{label}</Text></Pressable>)}
+  </View>
+ </SafeAreaView>;
 }
-const styles=StyleSheet.create({safe:{flex:1,backgroundColor:'#100c17'},header:{flexDirection:'row',alignItems:'center',paddingHorizontal:18,paddingVertical:12,borderBottomWidth:1,borderColor:'#30243e',gap:10},brand:{width:36,height:36,resizeMode:'contain'},titleBlock:{flex:1},title:{fontSize:20,fontWeight:'700',color:'#fff'},caption:{fontSize:12,color:'#b9adc9'},iconButton:{padding:10},action:{color:'#c4b5fd',fontSize:25},body:{flex:1},hidden:{display:'none'},content:{padding:24,gap:20},eyebrow:{fontSize:11,fontWeight:'700',letterSpacing:1.5,color:'#a78bfa'},hero:{fontSize:32,fontWeight:'800',color:'#f5f0ff',lineHeight:39},description:{fontSize:15,lineHeight:23,color:'#c6bdd1'},primary:{backgroundColor:'#6d3dc2',borderRadius:14,padding:17,alignItems:'center'},primaryText:{color:'#fff',fontSize:16,fontWeight:'700'},card:{backgroundColor:'#1c1428',borderWidth:1,borderColor:'#362547',borderRadius:18,padding:20,gap:12},cardTitle:{fontSize:18,color:'#ede5f8',fontWeight:'600'},secondary:{paddingVertical:12},link:{color:'#bda2f3',fontWeight:'600'},note:{fontSize:12,lineHeight:19,color:'#a397b0'},web:{flex:1,backgroundColor:'#100c17'},loading:{position:'absolute',top:12,right:12,left:12,alignItems:'center',padding:12,gap:7,borderRadius:12,backgroundColor:'#1c1428'},loadingLogo:{width:32,height:32,resizeMode:'contain'},track:{height:3,width:'100%',backgroundColor:'#342747'},fill:{height:3,backgroundColor:'#a78bfa'},error:{position:'absolute',top:0,bottom:0,left:0,right:0,backgroundColor:'#100c17',justifyContent:'center',padding:30,gap:18},tabs:{flexDirection:'row',borderTopWidth:1,borderColor:'#30243e',padding:8,gap:8},tab:{flex:1,padding:14,borderRadius:12,alignItems:'center'},selectedTab:{backgroundColor:'#302044'},tabText:{color:'#a397b0',fontWeight:'600'},selectedText:{color:'#dfcdff'}});
+const styles = StyleSheet.create({
+ safe: {flex: 1, backgroundColor: '#100c17'},
+ body: {flex: 1}, web: {flex: 1, backgroundColor: '#100c17'},
+ startup: {position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: '#100c17', justifyContent: 'center', alignItems: 'center', gap: 16},
+ logo: {width: 72, height: 72, resizeMode: 'contain'}, caption: {color: '#b9adc9', fontSize: 12},
+ track: {position: 'absolute', top: 0, left: 0, right: 0, height: 2, backgroundColor: '#342747'},
+ fill: {height: 2, backgroundColor: '#a78bfa'},
+ error: {position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: '#100c17', justifyContent: 'center', padding: 24, gap: 16},
+ message: {color: '#ede5f8', fontSize: 16, lineHeight: 24},
+ button: {padding: 16, borderRadius: 12, backgroundColor: '#302044', alignItems: 'center'},
+ shortcuts: {flexDirection: 'row', borderTopWidth: 1, borderColor: '#30243e', paddingHorizontal: 4},
+ shortcut: {flex: 1, minHeight: 48, paddingVertical: 12, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center'},
+ label: {color: '#dfcdff', fontWeight: '600', fontSize: 13},
+ notice: {color: '#dfcdff', padding: 10, fontSize: 12},
+});
