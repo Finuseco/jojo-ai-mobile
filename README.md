@@ -1,15 +1,47 @@
 # JoJo AI Mobile
 
 Application React Native / Expo Android et iOS, séparée du dépôt Next.js JoJo AI.
-Première version progressive : accueil, navigation et aide natifs ; studio réel
-chargé dans une WebView sécurisée. Le chatbot, les projets, les fichiers, GitHub,
-les crédits et les aperçus utilisent l'application existante :
-https://ai.cashpay-all.com/dashboard
+Version 0.2 : accueil chat avec raccourcis, historique dans le menu, projets, bibliothèque, édition des fichiers, propositions de
+l'assistant, connecteurs IA et menu de compte en composants React Native.
+La WebView est réservée à l'aperçu du projet : elle ne charge plus le studio web.
 
-Aucune donnée fictive, aucun serveur copié dans le téléphone, aucune clé API
-embarquée. Le studio n'est pas encore une réécriture native. Son affichage suit
-la version réellement déployée sur le VPS. Le téléphone utilise les mêmes projets
-et comptes que le web après connexion, mais possède son propre stockage de cookies.
+Les routes JoJo AI existantes partagent les mêmes comptes, conversations, fichiers,
+crédits et connexions GitHub. La progression affichée décrit les fichiers proposés
+par le serveur ; elle ne prétend pas qu'une commande a été exécutée par l'assistant.
+Les commandes utilisateur passent par le worker existant et ses restrictions.
+
+## Déployer le pont mobile
+
+Dans le dépôt serveur JoJo-AI, appliquer `migrations/20261203_mobile_sessions.sql`
+à la base existante, puis compiler et redémarrer le serveur. Aucune nouvelle clé
+fournisseur n'est nécessaire. Ne pas appliquer cette migration dans le dépôt mobile.
+
+Ouvrir https://ai.cashpay-all.com/mobile dans le navigateur, se connecter au compte
+web, créer un accès mobile puis le coller dans l'application. L'accès expire après
+30 jours ; son empreinte est conservée en base, le secret est conservé dans le
+stockage sécurisé Android/iOS. La page permet de révoquer tous les accès ; la
+ déconnexion native révoque l'accès courant. Aucun secret de session n'est injecté
+dans les pages de projet ni transmis aux sites de prévisualisation.
+
+## Fonctionnalités et limites vérifiables
+
+- Chat natif dès l’accueil, historique existant dans le menu, choix du fournisseur/modèle et crédits ou clé personnelle.
+- Images, logos et visuels publicitaires via la génération PNG réelle du serveur, soumis à validation.
+- Suivi réel des chemins de fichiers en préparation, puis examen et acceptation/rejet des propositions.
+- Bibliothèque : lecture, édition avec contrôle de version et aperçu des images usuelles.
+- GitHub : import confirmé, comparaison des fichiers, récupération par fusion et push confirmé.
+- Aperçu : fichiers HTML locaux isolés et site construit par le worker ; erreurs et journaux consultables.
+- Connecteurs IA : configuration des fournisseurs déjà pris en charge par le backend.
+- Android natif : une session d'émulation et un APK restent nécessaires ; aucun faux émulateur.
+
+Les modèles proposés viennent du serveur ; vidéo/audio et souscriptions ne sont pas annoncés comme actifs sans service réel.
+
+Cette version n'inclut pas encore la parité complète avec le web : pièces jointes,
+dictée vocale, export ZIP natif, mémoire dédiée, catalogue de plugins et diffusion
+d'un émulateur Android ne sont pas intégrés. Les importations JavaScript complexes
+et les backends nécessitent un déploiement du worker, plutôt qu'un HTML autonome.
+Les tests de contrat et bundles ne remplacent pas la validation sur appareil avec
+le serveur déployé, une base réelle et un fournisseur IA configuré.
 
 ## Démarrer
 

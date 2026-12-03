@@ -1,74 +1,57 @@
-import React, {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, BackHandler, Image, Linking, Pressable, Share, StyleSheet, Text, View} from 'react-native';
-import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
+import React,{useEffect,useRef,useState} from 'react';
+import {ActivityIndicator,Alert,Image,KeyboardAvoidingView,Linking,Modal,Platform,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
+import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {StatusBar} from 'expo-status-bar';
 import {WebView} from 'react-native-webview';
-import {STUDIO_ORIGIN, navigationPolicy} from './src/navigation';
+import {randomUUID} from 'expo-crypto';
+import {ChatHome} from './src/ChatHome';
+import {GitPanel} from './src/GitPanel';
+import {api,action,loadCredential,saveCredential} from './src/api';
+import {previewDocument} from './src/preview';
+import {STUDIO_ORIGIN} from './src/navigation';
+type Tab='chat'|'preview'|'library';
+const Button=({title,onPress,disabled=false}:{title:string;onPress:()=>void;disabled?:boolean})=><Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[s.button,disabled&&{opacity:.4}]}><Text style={s.buttonText}>{title}</Text></Pressable>;
+export default function App(){return <SafeAreaProvider><Studio/></SafeAreaProvider>;}
+function Studio(){
+ const [ready,setReady]=useState(false),[user,setUser]=useState<any>(null),[credential,setCredential]=useState('');
+ const [projects,setProjects]=useState<any[]>([]),[project,setProject]=useState<any>(null),[tab,setTab]=useState<Tab>('chat'),[menu,setMenu]=useState(false);
+ const [history,setHistory]=useState<any[]>([]),[files,setFiles]=useState<any[]>([]),[pending,setPending]=useState<any[]>([]),[file,setFile]=useState<any>(null);
+ const [message,setMessage]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[run,setRun]=useState<any>(null);
+ const [providers,setProviders]=useState<any[]>([]),[provider,setProvider]=useState('codex'),[billing,setBilling]=useState('shared'),[model,setModel]=useState(''),[key,setKey]=useState('');
+ const [mode,setMode]=useState('build'),[capabilities,setCapabilities]=useState<any>(null),[credits,setCredits]=useState<any>(null);
+ const [preview,setPreview]=useState<any>(null),[runtime,setRuntime]=useState<any>(null),[command,setCommand]=useState(''),[git,setGit]=useState<any>(null);
+ const activeProject=useRef<number|null>(null),alive=useRef(true);
+ useEffect(()=>()=>{alive.current=false;},[]);
+ async function perform(work:()=>Promise<unknown>){setError('');try{await work();}catch(e:any){setError(e.message);}}
+ async function bootstrap(){const session=await api('/api/v1/session');setUser(session.user);setCredits(session.credits);const [p,a]=await Promise.all([api('/api/v1/projects'),api('/api/v1/mobile/capabilities')]);setCapabilities(a);setProjects(p.projects||[]);setProviders(a.providers||[]);}
+ useEffect(()=>{loadCredential().then(async token=>{if(token)await bootstrap();}).catch(e=>setError(e.message)).finally(()=>setReady(true));},[]);
+ async function connect(){await api('/api/v1/session','GET',undefined,credential.trim());await saveCredential(credential.trim());setCredential('');await bootstrap();}
+ async function refresh(id:number){const [h,f,p]=await Promise.all([api(`/api/v1/projects/${id}/chat`),api(`/api/v1/projects/${id}/files`),action('dev','getPendingActions',[id])]);if(activeProject.current!==id)return;setHistory(h.history||[]);setFiles(f.files||[]);setPending(p.actions||[]);}
+ async function select(p:any,kind='build'){setMode(kind);activeProject.current=p.id;setProject(p);setTab('chat');setFile(null);setPreview(null);setRuntime(null);setGit(null);setRun(null);setHistory([]);setFiles([]);setPending([]);setMenu(false);await refresh(p.id);}
+ async function send(draft=message,target=project,kind=mode){if(!target||busy||!draft.trim())return;const id=target.id,text=draft,requestId=randomUUID();setBusy(true);setError('');setRun({status:'requesting',progress:{files:[]}});setMessage('');
+  let polling=false;
+  const timer=setInterval(async()=>{if(polling)return;polling=true;try{const d=await action('ai','getGenerationProgress',[id,requestId]);if(alive.current&&activeProject.current===id)setRun(d.run);}catch{}finally{polling=false;}},1200);
+  try{if(kind==='image'||kind==='logo')await action('assets','generateImageAsset',[id,text,'assets/'+kind+'-'+requestId+'.png',requestId,false,kind,billing]);else await action('ai','sendChatMessage',[id,text,[],requestId,provider,billing,model||undefined]);await refresh(id);setCredits((await api('/api/v1/credits')));}catch(e:any){setError(e.message);setMessage(text);}finally{clearInterval(timer);if(alive.current)setBusy(false);}
+ }
+ async function startConversation(prompt:string,template:string,kind:string){if(busy)return;setBusy(true);try{const d=await api('/api/v1/projects','POST',{name:prompt.replace(/\s+/g,' ').slice(0,70),description:prompt.slice(0,5000),template});const p={id:d.data.projectId,name:d.data.appName};await select(p,kind);setProjects(items=>[p,...items]);await send(prompt,p,kind);}finally{setBusy(false);}}
+ async function getPreview(){const result=await api(`/api/projects/${project.id}/preview`);setPreview(result);}
+ async function runtimeAction(body:any){await api(`/api/projects/${project.id}/runtime`,'POST',body);setRuntime(await api(`/api/projects/${project.id}/runtime`));}
+ const selectedProvider=providers.find(p=>p.id===provider);
+ const chooseProvider=(id:string)=>{setProvider(id);setModel('');};
+ if(!ready)return <SafeAreaView style={s.safe}><ActivityIndicator color="#a78bfa"/></SafeAreaView>;
+ return <SafeAreaView style={s.safe} edges={['top','bottom']}><StatusBar style="light"/><KeyboardAvoidingView style={s.flex} behavior={Platform.OS==='ios'?'padding':undefined}>
+  <View style={s.header}><View style={s.flex}><Text style={s.title}>{project?.name||'JoJo AI'}</Text><Text style={s.muted}>{user?'Imaginez. Créez. Développez.':'Votre studio Android & iOS'}</Text></View>{user&&<Button title="☰" onPress={()=>setMenu(true)}/>}</View>
+  {!!error&&<View style={s.error}><Text accessibilityRole="alert" selectable style={s.text}>{error}</Text><Button title="Fermer" onPress={()=>setError('')}/></View>}
+  {!user?<ScrollView contentContainerStyle={s.content}><Text style={s.heading}>Retrouvez votre espace de création</Text><Text style={s.text}>Connectez votre compte web pour retrouver vos projets, vos conversations et vos fichiers. Le chat et la bibliothèque fonctionnent directement dans cette application.</Text><Button title="Connecter mon compte dans le navigateur" onPress={()=>void perform(()=>Linking.openURL(STUDIO_ORIGIN+'/mobile'))}/><Text style={s.muted}>Créez un accès mobile personnel dans la page ouverte, puis collez-le ici.</Text><TextInput accessibilityLabel="Accès mobile" secureTextEntry autoCapitalize="none" autoCorrect={false} value={credential} onChangeText={setCredential} style={s.input} placeholder="Accès mobile personnel" placeholderTextColor="#9c91b0"/><Button title="Se connecter" disabled={!credential} onPress={()=>void perform(connect)}/></ScrollView>
+  :!project?<ChatHome busy={busy} imagesAvailable={Boolean(capabilities?.images?.available)} onHistory={()=>setMenu(true)} onStart={(prompt,template,kind)=>void perform(()=>startConversation(prompt,template,kind))}/>
+  :<>
+   {tab==='chat'&&<><ScrollView contentContainerStyle={s.content}><Button title="Actualiser la conversation" disabled={busy} onPress={()=>void perform(()=>refresh(project.id))}/><View style={s.wrap}>{providers.map(p=><Button key={p.id} title={(provider===p.id?'● ':'')+p.label} onPress={()=>chooseProvider(p.id)}/>)}</View><View style={s.wrap}>{(selectedProvider?.models||[]).map((m:string)=><Button key={m} title={((model||selectedProvider?.model)===m?'● ':'')+m} onPress={()=>setModel(m)}/>)}</View><Button title={billing==='shared'?'Crédits JoJo AI':'Ma clé personnelle'} onPress={()=>setBilling(billing==='shared'?'own':'shared')}/>{history.length===0&&<Text style={s.heading}>Que souhaitez-vous créer ?</Text>}{history.map((h,i)=><View key={i} style={[s.card,h.role==='user'&&s.userCard]}><Text style={s.muted}>{h.role==='user'?'Vous':'JoJo AI'}</Text><Text selectable style={s.text}>{h.content}</Text></View>)}{busy&&<View style={s.card}><ActivityIndicator color="#a78bfa"/><Text style={s.text}>L’assistant prépare les modifications…</Text>{!!run?.progress?.messagePreview&&<Text style={s.text}>{run.progress.messagePreview}</Text>}{(run?.progress?.files||[]).map((path:string)=><Text key={path} style={s.muted}>▤ {path} · en préparation</Text>)}</View>}{pending.map(p=><View key={p.id} style={s.card}><Text style={s.text}>▤ {p.file_path}</Text><Text style={s.muted}>Modification proposée · à valider</Text><Button title="Examiner dans la bibliothèque" onPress={()=>{setFile({...p,path:p.file_path,content:p.content,encoding:p.file_encoding||'utf8',proposal:true});setTab('library');}}/></View>)}</ScrollView><View style={s.wrap}>{['build','image','logo'].map(kind=><Button key={kind} title={(mode===kind?'● ':'')+({build:'Conversation',image:'Image',logo:'Logo'} as any)[kind]} onPress={()=>setMode(kind)}/>)}</View><View style={s.composer}><TextInput accessibilityLabel="Message à JoJo AI" multiline style={[s.input,s.flex,{maxHeight:130}]} value={message} onChangeText={setMessage} placeholder="Décrivez votre prochaine modification…" placeholderTextColor="#9c91b0"/><Button title={busy?'En cours':'Envoyer ↑'} disabled={busy||!message.trim()||(mode==='build'?!selectedProvider?.configured:!capabilities?.images?.available)} onPress={()=>void send()}/></View></>}
+   {tab==='library'&&<ScrollView contentContainerStyle={s.content}><Text style={s.heading}>Bibliothèque</Text><Button title="Actualiser les fichiers" onPress={()=>void perform(()=>refresh(project.id))}/>{file?<><Button title="← Liste des fichiers" onPress={()=>setFile(null)}/><Text style={s.text}>{file.path}</Text>{file.encoding==='base64'?(/\.(png|jpe?g|webp|gif)$/i.test(file.path)?<Image accessibilityLabel={file.path} style={{height:300,width:'100%'}} resizeMode="contain" source={{uri:`data:image/${file.path.split('.').pop()==='jpg'?'jpeg':file.path.split('.').pop()};base64,${file.content}`}}/>:<Text style={s.muted}>Fichier binaire — aperçu non disponible.</Text>):<TextInput accessibilityLabel="Code du fichier" style={[s.input,s.code]} multiline autoCapitalize="none" autoCorrect={false} editable={!file.proposal} value={file.content} onChangeText={content=>setFile({...file,content})}/>}<Button title={file.proposal?'Appliquer cette proposition':'Enregistrer'} disabled={file.encoding==='base64'&&!file.proposal} onPress={()=>void perform(async()=>{if(file.proposal)await action('dev','approvePendingAction',[file.id]);else await api(`/api/v1/projects/${project.id}/files`,'PUT',{path:file.path,revision:file.revision,content:file.content});setFile(null);await refresh(project.id);})}/>{file.proposal&&<Button title="Rejeter" onPress={()=>void perform(async()=>{await action('dev','rejectPendingAction',[file.id]);setFile(null);await refresh(project.id);})}/>}</>:files.map(f=><Button key={f.path} title={'▤ '+f.path} onPress={()=>void perform(async()=>setFile((await api(`/api/v1/projects/${project.id}/files?path=${encodeURIComponent(f.path)}`)).file))}/>)}<Text style={s.heading}>GitHub</Text><GitPanel key={project.id} projectId={project.id} onChanged={()=>refresh(project.id)}/><Button title="Vérifier la connexion et les commits" onPress={()=>void perform(async()=>setGit(await api(`/api/projects/${project.id}/github`)))}/>{git&&<View style={s.card}><Text style={s.text}>{git.connected||'Compte non connecté'}</Text><Text style={s.muted}>{git.link?.repository||'Aucun dépôt lié'}</Text>{(git.commits||[]).map((c:any)=><Text key={c.sha} selectable style={s.text}>{c.message} · {c.date}</Text>)}</View>}</ScrollView>}
+   {tab==='preview'&&<View style={s.flex}><View style={s.wrap}><Button title="Actualiser l’aperçu" onPress={()=>void perform(getPreview)}/><Button title="Compiler" onPress={()=>void perform(()=>runtimeAction({action:'build-and-publish'}))}/><Button title="Journaux" onPress={()=>void perform(async()=>setRuntime(await api(`/api/projects/${project.id}/runtime`)))}/></View>{runtime&&<ScrollView style={{maxHeight:180}}><Text selectable style={s.muted}>{JSON.stringify(runtime,null,2)}</Text><Button title="Envoyer les erreurs au chat" onPress={()=>{setMessage('Analyse ces diagnostics et propose une correction :\n'+JSON.stringify(runtime).slice(0,15000));setTab('chat');}}/></ScrollView>}{!preview?<Text style={[s.text,{padding:20}]}>Chargez l’aperçu du projet. Seul le projet est affiché ici.</Text>:preview.nativeAndroid?<Text style={[s.text,{padding:20}]}>Projet Android : un APK et une session d’émulation réelle sont nécessaires. Un navigateur ne peut pas exécuter un APK.</Text>:preview.requiresBuild?<Text style={[s.text,{padding:20}]}>Ce projet nécessite une compilation sur le worker. Lancez la compilation et consultez ses journaux.</Text>:<WebView<{}> key={project.id+JSON.stringify(preview).length} style={s.flex} source={preview.publishedUrl?{uri:preview.publishedUrl}:{html:previewDocument(preview.files||[])}} incognito sharedCookiesEnabled={false} thirdPartyCookiesEnabled={false} allowFileAccess={false} mixedContentMode="never" originWhitelist={['https://*','about:*']} onShouldStartLoadWithRequest={r=>{if(r.url.startsWith(STUDIO_ORIGIN))return false;return r.url==='about:blank'||r.url==='about:srcdoc'||r.url.startsWith('https://');}} onMessage={e=>{try{const d=JSON.parse(e.nativeEvent.data);if(d.error)setError(d.error);}catch{}}} onError={e=>setError(e.nativeEvent.description)} onHttpError={e=>setError('Erreur aperçu HTTP '+e.nativeEvent.statusCode)}/>}</View>}
 
-export default function App() { return <SafeAreaProvider><MobileStudio /></SafeAreaProvider>; }
-function MobileStudio() {
- const web = useRef<WebView<{}>>(null);
- const currentUrl = useRef(STUDIO_ORIGIN);
- const [initialLoad, setInitialLoad] = useState(true);
- const [loading, setLoading] = useState(true);
- const [progress, setProgress] = useState(0);
- const [error, setError] = useState('');
- const [shareError, setShareError] = useState('');
- const [canGoBack, setCanGoBack] = useState(false);
- useEffect(() => {
-  if (!loading) return;
-  const timer = setTimeout(() => {setLoading(false); setError('Le chargement prend trop de temps. Vérifiez votre connexion puis réessayez.');}, 30000);
-  return () => clearTimeout(timer);
- }, [loading]);
- useEffect(() => {
-  const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-   if (!canGoBack) return false;
-   web.current?.goBack(); return true;
-  });
-  return () => listener.remove();
- }, [canGoBack]);
- const external = (target: string) => {
-  if (navigationPolicy(target) === 'deny') return;
-  Linking.openURL(target).catch(() => setShareError('Impossible d’ouvrir ce lien.'));
- };
- const retry = () => {setError(''); web.current?.reload();};
- // Share the public homepage, never a private project URL or an OAuth token.
- const share = async (service: 'whatsapp' | 'telegram' | 'system') => {
-  setShareError('');
-  try {
-   if (service === 'system') await Share.share({message: 'Découvrez JoJo AI : ' + STUDIO_ORIGIN});
-   else await Linking.openURL(service === 'whatsapp'
-    ? 'https://wa.me/?text=' + encodeURIComponent('Découvrez JoJo AI : ' + STUDIO_ORIGIN)
-    : 'https://t.me/share/url?url=' + encodeURIComponent(STUDIO_ORIGIN) + '&text=' + encodeURIComponent('Découvrez JoJo AI'));
-  } catch { setShareError('Le partage est indisponible. Réessayez avec le bouton Partager.'); }
- };
- return <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-  <StatusBar style="light" />
-  <View style={styles.body}>
-   <WebView<{}> ref={web} source={{uri:STUDIO_ORIGIN}} style={styles.web} originWhitelist={['https://*']} javaScriptEnabled domStorageEnabled sharedCookiesEnabled thirdPartyCookiesEnabled allowsBackForwardNavigationGestures allowsInlineMediaPlayback mediaPlaybackRequiresUserAction mixedContentMode="never" allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false} setSupportMultipleWindows onShouldStartLoadWithRequest={request=>{const policy=navigationPolicy(request.url,request.isTopFrame!==false);if(policy==='external')external(request.url);return policy==='internal';}} onOpenWindow={event=>external(event.nativeEvent.targetUrl)} onNavigationStateChange={state=>{setCanGoBack(state.canGoBack);currentUrl.current=state.url;}} onLoadStart={()=>{setLoading(true);setProgress(0);setError('');}} onLoadProgress={event=>setProgress(event.nativeEvent.progress)} onLoadEnd={()=>{setLoading(false);setInitialLoad(false);}} onError={()=>{setLoading(false);setError('Le studio est inaccessible. Vérifiez votre connexion et réessayez.');}} onHttpError={event=>{if(event.nativeEvent.url===currentUrl.current){setLoading(false);setError(`Le serveur a répondu avec l’erreur ${event.nativeEvent.statusCode}.`);}}} onContentProcessDidTerminate={()=>{setLoading(false);setError('Le système a fermé le contenu du studio. Rechargez pour reprendre.');}} onRenderProcessGone={()=>{setLoading(false);setError('Le moteur d’affichage s’est arrêté. Rechargez pour reprendre.');}}/>
-   {loading && !error && (initialLoad
-    ? <View style={styles.startup} pointerEvents="none"><Image source={require('./assets/jojo-ai.png')} style={styles.logo} /><ActivityIndicator color="#a78bfa" /><Text style={styles.caption}>Ouverture de JoJo AI…</Text></View>
-    : <View style={styles.track} pointerEvents="none"><View style={[styles.fill, {width: `${Math.round(progress * 100)}%`}]} /></View>)}
-   {!!error && <View style={styles.error}><Text accessibilityRole="alert" style={styles.message}>{error}</Text><Pressable accessibilityRole="button" onPress={retry} style={styles.button}><Text style={styles.label}>Réessayer</Text></Pressable><Pressable accessibilityRole="button" onPress={() => external(STUDIO_ORIGIN)} style={styles.button}><Text style={styles.label}>Ouvrir dans le navigateur</Text></Pressable></View>}
-  </View>
-  {!!shareError && <Text accessibilityRole="alert" style={styles.notice}>{shareError}</Text>}
-  <View style={styles.shortcuts}>
-   {([['whatsapp', 'WhatsApp'], ['telegram', 'Telegram'], ['system', 'Partager']] as const).map(([id, label]) => <Pressable key={id} accessibilityRole="button" accessibilityLabel={'Partager JoJo AI — ' + label} style={styles.shortcut} onPress={() => void share(id)}><Text style={styles.label}>{label}</Text></Pressable>)}
-  </View>
- </SafeAreaView>;
+  </>}
+  {user&&<View style={s.tabs}>{([['chat','◌ Chat'],['preview','▣ Aperçu'],['library','▤ Bibliothèque']] as const).map(([id,label])=><Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:tab===id}} style={[s.tab,tab===id&&s.active]} onPress={()=>{if(id==='chat'||project)setTab(id);else setError('Démarrez ou reprenez une conversation pour ouvrir ce contenu.');}}><Text style={s.buttonText}>{label}</Text></Pressable>)}</View>}
+  <Modal visible={menu} animationType="slide" onRequestClose={()=>setMenu(false)}><SafeAreaView style={s.safe}><ScrollView contentContainerStyle={s.content}><Button title="Fermer le menu" onPress={()=>setMenu(false)}/>{!!error&&<Text accessibilityRole="alert" style={s.text}>{error}</Text>}<Text style={s.heading}>Profil & compte</Text><Text style={s.text}>{user?.manager_name} · {user?.email}</Text><Button title="＋ Nouvelle conversation" disabled={busy} onPress={()=>{activeProject.current=null;setProject(null);setTab('chat');setMode('build');setMessage('');setMenu(false);}}/><Text style={s.heading}>Historique</Text>{projects.map(p=><Button key={p.id} title={p.name} disabled={busy} onPress={()=>void perform(()=>select(p))}/>)}<Text style={s.heading}>Crédits & abonnement</Text><Text style={s.text}>{credits?`${credits.total} crédits disponibles`:'Solde indisponible'}</Text><Text style={s.muted}>{capabilities?.subscriptions?.reason}</Text><Button title="Actualiser mon compte" onPress={()=>void perform(bootstrap)}/><Text style={s.heading}>Connecteurs IA</Text>{providers.map(p=><Button key={p.id} title={`${p.label} · ${p.configured?'configuré':'non configuré'}`} onPress={()=>chooseProvider(p.id)}/>)}<Text style={s.muted}>Clé personnelle pour {selectedProvider?.label}. Les clés restent chiffrées sur votre serveur.</Text><TextInput secureTextEntry autoCapitalize="none" autoCorrect={false} style={s.input} value={key} onChangeText={setKey} placeholder="Clé API personnelle" placeholderTextColor="#9c91b0"/><Button title="Enregistrer la clé" disabled={!key} onPress={()=>void perform(async()=>{await api('/api/integrations/ai','POST',{action:'save',provider,apiKey:key});setKey('');await bootstrap();})}/>{project&&<><Text style={s.heading}>Commandes du projet</Text><Text style={s.muted}>Exécutées par le worker isolé du serveur. Seules les commandes autorisées sont acceptées.</Text><TextInput style={s.input} value={command} onChangeText={setCommand} autoCapitalize="none" placeholder="npm install" placeholderTextColor="#9c91b0"/><Button title="Exécuter" disabled={!command.trim()} onPress={()=>Alert.alert('Exécuter cette commande ?',command,[{text:'Annuler',style:'cancel'},{text:'Exécuter',onPress:()=>void perform(async()=>{await runtimeAction({action:'command',command});setMenu(false);setTab('preview');})}])}/></>}<Button title="Se déconnecter et révoquer cet accès" disabled={busy} onPress={()=>void perform(async()=>{await api('/api/v1/mobile/session','DELETE');await saveCredential('');setUser(null);setProject(null);setTab('chat');setMode('build');setMessage('');setMenu(false);setHistory([]);setFiles([]);setKey('');})}/></ScrollView></SafeAreaView></Modal>
+ </KeyboardAvoidingView></SafeAreaView>;
 }
-const styles = StyleSheet.create({
- safe: {flex: 1, backgroundColor: '#100c17'},
- body: {flex: 1}, web: {flex: 1, backgroundColor: '#100c17'},
- startup: {position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: '#100c17', justifyContent: 'center', alignItems: 'center', gap: 16},
- logo: {width: 72, height: 72, resizeMode: 'contain'}, caption: {color: '#b9adc9', fontSize: 12},
- track: {position: 'absolute', top: 0, left: 0, right: 0, height: 2, backgroundColor: '#342747'},
- fill: {height: 2, backgroundColor: '#a78bfa'},
- error: {position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: '#100c17', justifyContent: 'center', padding: 24, gap: 16},
- message: {color: '#ede5f8', fontSize: 16, lineHeight: 24},
- button: {padding: 16, borderRadius: 12, backgroundColor: '#302044', alignItems: 'center'},
- shortcuts: {flexDirection: 'row', borderTopWidth: 1, borderColor: '#30243e', paddingHorizontal: 4},
- shortcut: {flex: 1, minHeight: 48, paddingVertical: 12, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center'},
- label: {color: '#dfcdff', fontWeight: '600', fontSize: 13},
- notice: {color: '#dfcdff', padding: 10, fontSize: 12},
-});
+const s=StyleSheet.create({safe:{flex:1,backgroundColor:'#100c17'},flex:{flex:1},header:{flexDirection:'row',alignItems:'center',padding:16,gap:10,borderBottomWidth:1,borderColor:'#30243e'},title:{color:'#f5efff',fontSize:21,fontWeight:'700'},heading:{color:'#eee5ff',fontSize:23,fontWeight:'700'},text:{color:'#e1d9ec',fontSize:16,lineHeight:25},muted:{color:'#a99cba',fontSize:12,lineHeight:19},content:{padding:18,gap:16,paddingBottom:30},card:{backgroundColor:'#1c1528',borderRadius:18,padding:16,gap:10},userCard:{backgroundColor:'#302044',marginLeft:24},button:{paddingHorizontal:14,paddingVertical:12,borderRadius:12,backgroundColor:'#302044',minHeight:44,justifyContent:'center'},buttonText:{color:'#e2d4ff',fontSize:13,fontWeight:'600'},input:{backgroundColor:'#21182e',borderWidth:1,borderColor:'#44315d',borderRadius:12,padding:14,color:'#f6f0ff',fontSize:16},composer:{flexDirection:'row',alignItems:'flex-end',gap:8,padding:12},wrap:{flexDirection:'row',flexWrap:'wrap',gap:8,padding:8},tabs:{flexDirection:'row',borderTopWidth:1,borderColor:'#30243e',padding:8,gap:4},tab:{flex:1,minHeight:48,alignItems:'center',justifyContent:'center',borderRadius:12},active:{backgroundColor:'#59318b'},error:{backgroundColor:'#512d43',padding:12,gap:6,maxHeight:200},code:{minHeight:320,fontFamily:Platform.OS==='ios'?'Menlo':'monospace',fontSize:13,textAlignVertical:'top'}});

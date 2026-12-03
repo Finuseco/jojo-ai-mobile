@@ -2,7 +2,7 @@
   "expo": {
     "name": "JoJo AI",
     "slug": "jojo-ai-mobile",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "default",
     "icon": "./assets/jojo-ai.png",
     "scheme": "jojoai",
@@ -12,11 +12,12 @@
       "supportsTablet": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "buildNumber": "2"
     },
     "android": {
       "package": "com.cashpay.jojoai",
-      "versionCode": 1,
+      "versionCode": 2,
       "permissions": [
         "INTERNET"
       ],
@@ -33,6 +34,9 @@
         "backgroundColor": "#100c17"
       },
       "allowBackup": false
-    }
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
   }
 }
