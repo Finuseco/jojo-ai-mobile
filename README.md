@@ -1,7 +1,8 @@
 # JoJo AI Mobile
 
 Application React Native / Expo Android et iOS, séparée du dépôt Next.js JoJo AI.
-Version 0.2 : accueil chat avec raccourcis, historique dans le menu, projets, bibliothèque, édition des fichiers, propositions de
+Version 0.3 : connexion plein écran, retour OAuth sécurisé, navigation Plus et chat multimédia.
+ accueil chat avec raccourcis, historique dans le menu, projets, bibliothèque, édition des fichiers, propositions de
 l'assistant, connecteurs IA et menu de compte en composants React Native.
 La WebView est réservée à l'aperçu du projet : elle ne charge plus le studio web.
 
@@ -16,12 +17,14 @@ Dans le dépôt serveur JoJo-AI, appliquer `migrations/20261203_mobile_sessions.
 à la base existante, puis compiler et redémarrer le serveur. Aucune nouvelle clé
 fournisseur n'est nécessaire. Ne pas appliquer cette migration dans le dépôt mobile.
 
-Ouvrir https://ai.cashpay-all.com/mobile dans le navigateur, se connecter au compte
-web, créer un accès mobile puis le coller dans l'application. L'accès expire après
-30 jours ; son empreinte est conservée en base, le secret est conservé dans le
-stockage sécurisé Android/iOS. La page permet de révoquer tous les accès ; la
- déconnexion native révoque l'accès courant. Aucun secret de session n'est injecté
-dans les pages de projet ni transmis aux sites de prévisualisation.
+Appliquer également `migrations/20261204_mobile_authorization.sql` dans JoJo-AI.
+Les quatre boutons ouvrent la connexion du portail CashPay dans le navigateur système.
+Après vérification du profil et consentement, un code à usage unique revient à
+`jojoai://auth` ; il est échangé avec une preuve PKCE conservée dans SecureStore.
+Le jeton mobile expire après 30 jours et n'est pas injecté dans les aperçus.
+Google utilise la configuration existante du portail ; GitHub et Facebook utilisent
+les nouveaux paramètres documentés dans `docs/JOJO-SOCIAL-LOGIN.md` du portail.
+Les migrations et configurations doivent être déployées avant d'utiliser ce parcours.
 
 ## Fonctionnalités et limites vérifiables
 
@@ -36,8 +39,11 @@ dans les pages de projet ni transmis aux sites de prévisualisation.
 
 Les modèles proposés viennent du serveur ; vidéo/audio et souscriptions ne sont pas annoncés comme actifs sans service réel.
 
-Cette version n'inclut pas encore la parité complète avec le web : pièces jointes,
-dictée vocale, export ZIP natif, mémoire dédiée, catalogue de plugins et diffusion
+Les pièces jointes (images, PDF, texte) et la dictée vocale utilisent les routes du serveur.
+La transcription nécessite une clé OpenAI compatible et laisse le texte modifiable avant envoi.
+Le bouton Traduire prépare une demande à l'assistant ; il ne prétend pas traduire hors ligne.
+Cette version n'inclut pas encore la parité complète avec le web : export ZIP natif,
+mémoire dédiée, catalogue de plugins tiers et diffusion
 d'un émulateur Android ne sont pas intégrés. Les importations JavaScript complexes
 et les backends nécessitent un déploiement du worker, plutôt qu'un HTML autonome.
 Les tests de contrat et bundles ne remplacent pas la validation sur appareil avec
