@@ -1,3 +1,4 @@
+import {File} from 'expo-file-system';
 import {Platform} from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import {STUDIO_ORIGIN} from './navigation';
@@ -12,4 +13,4 @@ export async function api(path:string,method='GET',body?:unknown,token=credentia
 }
 export const action=(group:string,name:string,args:unknown[]=[])=>api('/api/v1/workspace/actions','POST',{group,action:name,args});
 
-export async function transcribe(projectId:number,uri:string){const audio=await (await fetch(uri)).blob();const response=await fetch(STUDIO_ORIGIN+`/api/projects/${projectId}/transcribe`,{method:'POST',credentials:'omit',headers:{Authorization:'Bearer '+credential,'Content-Type':audio.type||'audio/mp4'},body:audio});const data=await response.json();if(!response.ok||!data.success)throw Error(data.error||'Transcription indisponible.');return data.text as string;}
+export async function transcribe(projectId:number,uri:string){const file=new File(uri);if(file.size>8*1024*1024)throw Error('Enregistrement trop volumineux (8 Mo maximum).');const audio=await file.arrayBuffer();const type=/\.webm(?:[?#]|$)/i.test(uri)?'audio/webm':'audio/mp4';const response=await fetch(STUDIO_ORIGIN+`/api/projects/${projectId}/transcribe`,{method:'POST',credentials:'omit',headers:{Authorization:'Bearer '+credential,'Content-Type':type},body:audio});const data=await response.json();if(!response.ok||!data.success)throw Error(data.error||'Transcription indisponible.');return data.text as string;}

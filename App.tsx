@@ -20,7 +20,7 @@ const Button=({title,onPress,disabled=false}:{title:string;onPress:()=>void;disa
 export default function App(){return <SafeAreaProvider><Studio/></SafeAreaProvider>;}
 function Studio(){
  const [attachments,setAttachments]=useState<Attachment[]>([]),[loginBusy,setLoginBusy]=useState(false),[search,setSearch]=useState(''),[settings,setSettings]=useState(false);
- const [ready,setReady]=useState(false),[user,setUser]=useState<any>(null),[credential,setCredential]=useState('');
+ const [ready,setReady]=useState(false),[user,setUser]=useState<any>(null);
  const [projects,setProjects]=useState<any[]>([]),[project,setProject]=useState<any>(null),[tab,setTab]=useState<Tab>('chat'),[menu,setMenu]=useState(false);
  const [history,setHistory]=useState<any[]>([]),[files,setFiles]=useState<any[]>([]),[pending,setPending]=useState<any[]>([]),[file,setFile]=useState<any>(null);
  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[run,setRun]=useState<any>(null);
@@ -35,7 +35,7 @@ function Studio(){
  useEffect(()=>{if(!user)return;const subscription=AppState.addEventListener('change',state=>{if(state==='active')void perform(async()=>{await bootstrap();const id=activeProject.current;if(id&&!busy)await refresh(id);});});return()=>subscription.remove();},[user?.id,busy]);
  useEffect(()=>{const handle=(url:string)=>void perform(async()=>{if(await acceptSignIn(url))await bootstrap();});void Linking.getInitialURL().then(url=>{if(url)handle(url);});const listener=Linking.addEventListener('url',({url})=>handle(url));return()=>listener.remove();},[]);
  async function login(id:string){setLoginBusy(true);try{if(await signIn(id))await bootstrap();}finally{setLoginBusy(false);}}
- async function connect(){await api('/api/v1/session','GET',undefined,credential.trim());await saveCredential(credential.trim());setCredential('');await bootstrap();}
+
  async function refresh(id:number){const [h,f,p]=await Promise.all([api(`/api/v1/projects/${id}/chat`),api(`/api/v1/projects/${id}/files`),action('dev','getPendingActions',[id])]);if(activeProject.current!==id)return;setHistory(h.history||[]);setFiles(f.files||[]);setPending(p.actions||[]);}
  async function select(p:any,kind='build'){setAttachments([]);setMode(kind);activeProject.current=p.id;setProject(p);setTab('chat');setFile(null);setPreview(null);setRuntime(null);setGit(null);setRun(null);setHistory([]);setFiles([]);setPending([]);setMenu(false);await refresh(p.id);}
  async function send(draft=message,target=project,kind=mode){if(!target||busy||(!draft.trim()&&!attachments.length))return;const id=target.id,text=draft,requestId=randomUUID();setBusy(true);setError('');setRun({status:'requesting',progress:{files:[]}});setMessage('');
