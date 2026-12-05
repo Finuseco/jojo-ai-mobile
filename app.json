@@ -2,7 +2,7 @@
   "expo": {
     "name": "JoJo AI",
     "slug": "jojo-ai-mobile",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "orientation": "default",
     "icon": "./assets/jojo-ai.png",
     "scheme": "jojoai",
@@ -13,11 +13,11 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       },
-      "buildNumber": "3"
+      "buildNumber": "4"
     },
     "android": {
       "package": "com.cashpay.jojoai",
-      "versionCode": 3,
+      "versionCode": 4,
       "permissions": [
         "INTERNET"
       ],
@@ -41,6 +41,13 @@
         "expo-audio",
         {
           "microphonePermission": "Autorisez JoJo AI \u00e0 transcrire vos messages vocaux."
+        }
+      ],
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false,
+          "style": "light"
         }
       ]
     ]
