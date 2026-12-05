@@ -6,7 +6,7 @@ import {StatusBar} from 'expo-status-bar';
 import {WebView} from 'react-native-webview';
 import {randomUUID} from 'expo-crypto';
 import {LoginScreen,LaunchScreen} from './src/LoginScreen';
-import {signIn,acceptSignIn} from './src/sign-in';
+import {signIn,createSignInUrl,acceptSignIn} from './src/sign-in';
 import {Icon} from './src/Icon';
 import {ChatComposer,Attachment} from './src/ChatComposer';
 import {Hub} from './src/Hub';
@@ -21,6 +21,7 @@ const Button=({title,onPress,disabled=false}:{title:string;onPress:()=>void;disa
 export default function App(){return <SafeAreaProvider><Studio/></SafeAreaProvider>;}
 function Studio(){
  const insets=useSafeAreaInsets();
+ const [authUrl,setAuthUrl]=useState('');
  const [attachments,setAttachments]=useState<Attachment[]>([]),[loginBusy,setLoginBusy]=useState(false),[search,setSearch]=useState(''),[settings,setSettings]=useState(false);
  const [ready,setReady]=useState(false),[user,setUser]=useState<any>(null);
  const [projects,setProjects]=useState<any[]>([]),[project,setProject]=useState<any>(null),[tab,setTab]=useState<Tab>('chat'),[menu,setMenu]=useState(false);
@@ -36,7 +37,8 @@ function Studio(){
  useEffect(()=>{loadCredential().then(async token=>{if(token)await bootstrap();}).catch(e=>setError(e.message)).finally(()=>setReady(true));},[]);
  useEffect(()=>{if(!user)return;const subscription=AppState.addEventListener('change',state=>{if(state==='active')void perform(async()=>{await bootstrap();const id=activeProject.current;if(id&&!busy)await refresh(id);});});return()=>subscription.remove();},[user?.id,busy]);
  useEffect(()=>{const handle=(url:string)=>void perform(async()=>{if(await acceptSignIn(url))await bootstrap();});void Linking.getInitialURL().then(url=>{if(url)handle(url);});const listener=Linking.addEventListener('url',({url})=>handle(url));return()=>listener.remove();},[]);
- async function login(id:string){setLoginBusy(true);try{if(await signIn(id))await bootstrap();}finally{setLoginBusy(false);}}
+ async function login(id:string){setLoginBusy(true);try{if(id==='cashpay'){setAuthUrl(await createSignInUrl(id));return;}if(await signIn(id))await bootstrap();}finally{if(id!=='cashpay')setLoginBusy(false);}}
+ async function finishEmbeddedLogin(url:string){setAuthUrl('');setLoginBusy(false);try{if(await acceptSignIn(url))await bootstrap();}catch(e:any){setError(e.message||'Connexion refusée.');}}
 
  async function refresh(id:number){const [h,f,p]=await Promise.all([api(`/api/v1/projects/${id}/chat`),api(`/api/v1/projects/${id}/files`),action('dev','getPendingActions',[id])]);if(activeProject.current!==id)return;setHistory(h.history||[]);setFiles(f.files||[]);setPending(p.actions||[]);}
  async function select(p:any,kind='build'){setAttachments([]);setMode(kind);activeProject.current=p.id;setProject(p);setTab('chat');setFile(null);setPreview(null);setRuntime(null);setGit(null);setRun(null);setHistory([]);setFiles([]);setPending([]);setMenu(false);await refresh(p.id);}
@@ -51,7 +53,7 @@ function Studio(){
  const selectedProvider=providers.find(p=>p.id===provider);
  const chooseProvider=(id:string)=>{setProvider(id);setModel('');const p=providers.find(p=>p.id===id);setBilling(p?.sharedConfigured?'shared':'own');};
  if(!ready)return <LaunchScreen/>;
- if(!user)return <View style={{flex:1,backgroundColor:'#fff'}}><LoginScreen busy={loginBusy} error={error} onLogin={id=>void perform(()=>login(id))}/></View>;
+ if(!user)return <View style={{flex:1,backgroundColor:'#fff'}}><LoginScreen busy={loginBusy} error={error} onLogin={id=>void perform(()=>login(id))}/><Modal visible={Boolean(authUrl)} animationType="slide" onRequestClose={()=>{setAuthUrl('');setLoginBusy(false);}}><SafeAreaView style={{flex:1,backgroundColor:'#060e20'}}><View style={{height:56,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:18}}><Text style={{color:'#f4f0ff',fontSize:16,fontWeight:'600'}}>Connexion CashPay</Text><Pressable accessibilityRole="button" accessibilityLabel="Fermer la connexion" onPress={()=>{setAuthUrl('');setLoginBusy(false);}}><Icon name="close" color="#f4f0ff"/></Pressable></View>{!!authUrl&&<WebView key={authUrl} source={{uri:authUrl}} style={{flex:1}} javaScriptEnabled domStorageEnabled sharedCookiesEnabled thirdPartyCookiesEnabled incognito={false} mixedContentMode="never" originWhitelist={['https://*','jojoai://*']} onShouldStartLoadWithRequest={request=>{if(request.url.startsWith('jojoai://auth')){void finishEmbeddedLogin(request.url);return false;}if(request.url.startsWith('https://'))return true;return false;}} onNavigationStateChange={state=>{if(state.url.startsWith('jojoai://auth'))void finishEmbeddedLogin(state.url);}} onError={event=>setError('Impossible d’ouvrir la connexion CashPay : '+event.nativeEvent.description)} onHttpError={event=>{if(event.nativeEvent.statusCode>=400)setError('Le portail de connexion a répondu HTTP '+event.nativeEvent.statusCode+'. Vérifiez que le serveur JoJo AI et les routes mobiles sont déployés.');}} startInLoadingState renderLoading={()=><ActivityIndicator color="#bfa9ff" style={{marginTop:30}}/>}/>}</SafeAreaView></Modal></View>;
  return <View style={s.safe}><NavigationBar style="light"/><StatusBar style="dark"/><KeyboardAvoidingView style={s.flex} behavior={Platform.OS==='ios'?'padding':undefined}>
   <View style={[s.header,{paddingTop:16+insets.top,paddingLeft:16+insets.left,paddingRight:16+insets.right}]}><View style={s.flex}><Text style={s.title}>{project?.name||'JoJo AI'}</Text><Text style={s.muted}>{user?'Imaginez. Créez. Développez.':'Votre studio Android & iOS'}</Text></View>{user&&<Pressable accessibilityRole="button" accessibilityLabel="Ouvrir le menu" hitSlop={8} style={s.menuButton} onPress={()=>setMenu(true)}><Icon name="menu" size={30}/><Text style={s.menuLabel}>Menu</Text></Pressable>}</View>
   {!!error&&<View style={s.error}><Text accessibilityRole="alert" selectable style={s.text}>{error}</Text><Button title="Fermer" onPress={()=>setError('')}/></View>}
