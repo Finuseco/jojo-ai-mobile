@@ -1,5 +1,7 @@
 name: Mobile verification and Android APK
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       build_android:
@@ -24,7 +26,7 @@ jobs:
         env:
           EXPO_NO_TELEMETRY: '1'
   android:
-    if: github.event_name == 'workflow_dispatch' && inputs.build_android
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.build_android)
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 45
