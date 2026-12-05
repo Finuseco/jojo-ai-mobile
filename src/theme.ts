@@ -1,2 +1,2 @@
-export const theme={bg:'#0b1423',surface:'#152236',raised:'#203047',line:'#293b53',text:'#f1f5fb',muted:'#91a2bb',accent:'#ff9b52',blue:'#75b4fb',cyan:'#53d0c8'};
+export const theme={bg:'#ffffff',surface:'#f7f7f8',raised:'#eeeeef',line:'#dedede',text:'#202123',muted:'#6b6b6b',accent:'#202123',blue:'#427b83',cyan:'#427b83'};
 export const colors=theme;
