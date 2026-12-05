@@ -136,3 +136,14 @@ native. Pas de résultat d'installation sur téléphone ou de signature Apple in
 Le backend source de référence : https://github.com/Finuseco/JoJo-AI,
 branche `codex/android-appview-webview`, commit `d170025` au démarrage du projet.
 La création de ce dépôt ne modifie pas le dépôt web ni les services du VPS.
+
+## Palette et connexion 0.3.3
+
+La palette reprend le bleu principal de `cashpay-api/src/app/globals.css`
+(`hsl(222.9 65.5% 15.1%)`, environ `#0d1b40`) et ses surfaces gris bleuté.
+Le portail développeur possède une palette violette distincte ; elle n'est pas
+utilisée ici. L'accent orange n'est pas repris dans les décors de connexion.
+Le login est composé en plein écran : volumes vectoriels, panneau arrondi,
+CashPay principal et trois connexions sociales. Les routes d'authentification
+et la protection du consentement restent celles de la version précédente.
+Les captures de composants React Native Web ne remplacent pas un test sur appareil.

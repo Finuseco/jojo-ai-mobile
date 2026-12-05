@@ -2,7 +2,7 @@
   "expo": {
     "name": "JoJo AI",
     "slug": "jojo-ai-mobile",
-    "version": "0.3.2",
+    "version": "0.3.3",
     "orientation": "default",
     "icon": "./assets/jojo-ai.png",
     "scheme": "jojoai",
@@ -13,11 +13,11 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       },
-      "buildNumber": "5"
+      "buildNumber": "6"
     },
     "android": {
       "package": "com.cashpay.jojoai",
-      "versionCode": 5,
+      "versionCode": 6,
       "permissions": [
         "INTERNET"
       ],
