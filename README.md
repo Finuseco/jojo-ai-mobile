@@ -147,3 +147,12 @@ Le login est composé en plein écran : volumes vectoriels, panneau arrondi,
 CashPay principal et trois connexions sociales. Les routes d'authentification
 et la protection du consentement restent celles de la version précédente.
 Les captures de composants React Native Web ne remplacent pas un test sur appareil.
+
+## Connexion 0.3.4 — référence bleu nuit / violet
+
+Le login utilise désormais le dernier modèle demandé : fond bleu nuit/violet,
+panneau translucide, logo centré au-dessus des quatre boutons sociaux. Aucun
+formulaire de mot de passe fictif n'est ajouté. Le démarrage natif utilise
+expo-splash-screen avec le logo centré et un fond #060e20 ; le chargement de
+session conserve la même identité. Le plugin expo-status-bar configure les
+icônes système claires au démarrage. Les autres routes de session sont inchangées.

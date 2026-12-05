@@ -5,7 +5,7 @@ import {NavigationBar} from 'expo-navigation-bar';
 import {StatusBar} from 'expo-status-bar';
 import {WebView} from 'react-native-webview';
 import {randomUUID} from 'expo-crypto';
-import {LoginScreen} from './src/LoginScreen';
+import {LoginScreen,LaunchScreen} from './src/LoginScreen';
 import {signIn,acceptSignIn} from './src/sign-in';
 import {Icon} from './src/Icon';
 import {ChatComposer,Attachment} from './src/ChatComposer';
@@ -50,7 +50,7 @@ function Studio(){
  async function runtimeAction(body:any){await api(`/api/projects/${project.id}/runtime`,'POST',body);setRuntime(await api(`/api/projects/${project.id}/runtime`));}
  const selectedProvider=providers.find(p=>p.id===provider);
  const chooseProvider=(id:string)=>{setProvider(id);setModel('');const p=providers.find(p=>p.id===id);setBilling(p?.sharedConfigured?'shared':'own');};
- if(!ready)return <SafeAreaView style={s.safe}><ActivityIndicator color="#142440"/></SafeAreaView>;
+ if(!ready)return <LaunchScreen/>;
  if(!user)return <View style={{flex:1,backgroundColor:'#fff'}}><LoginScreen busy={loginBusy} error={error} onLogin={id=>void perform(()=>login(id))}/></View>;
  return <View style={s.safe}><NavigationBar style="light"/><StatusBar style="dark"/><KeyboardAvoidingView style={s.flex} behavior={Platform.OS==='ios'?'padding':undefined}>
   <View style={[s.header,{paddingTop:16+insets.top,paddingLeft:16+insets.left,paddingRight:16+insets.right}]}><View style={s.flex}><Text style={s.title}>{project?.name||'JoJo AI'}</Text><Text style={s.muted}>{user?'Imaginez. Créez. Développez.':'Votre studio Android & iOS'}</Text></View>{user&&<Pressable accessibilityRole="button" accessibilityLabel="Ouvrir le menu" hitSlop={8} style={s.menuButton} onPress={()=>setMenu(true)}><Icon name="menu" size={30}/><Text style={s.menuLabel}>Menu</Text></Pressable>}</View>
